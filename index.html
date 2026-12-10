@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Warping Spacetime: Neutron Star Mergers</title>
+<style>
+:root{color-scheme:dark;--bg:#03050a;--ink:#d7e3f4;--dim:#7f90a8;--ice:#9cc8ff;--line:rgba(160,190,230,.16);--glass:rgba(9,14,25,.55);--sans:"Inter","Helvetica Neue",system-ui,-apple-system,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);overflow:hidden;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.glass{background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:10px}
+.hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.hud>*{pointer-events:auto}
+.tele{padding:9px 12px;pointer-events:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:transparent;text-shadow:0 1px 6px rgba(3,5,10,.9)}
+h1{font-size:14px;font-weight:600;letter-spacing:.02em}
+.sub{color:var(--dim);font-size:12px;margin-bottom:6px}
+.mono{font-family:var(--mono);font-size:11.5px;color:var(--ice)}
+.tele .mono{display:block;line-height:1.55}
+.tele .mono b{color:var(--dim);font-weight:400;display:inline-block;width:76px}
+.hb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+button{font:inherit;color:var(--ink);background:rgba(120,160,220,.08);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;transition:background .2s,border-color .2s}
+button:hover{background:rgba(120,160,220,.18);border-color:rgba(160,200,255,.4)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+button[aria-pressed=true]{border-color:var(--ice);color:var(--ice)}
+#panel{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-height:46vh;overflow:auto;padding:12px 14px;display:grid;gap:11px}
+@media(min-width:820px){#panel{left:auto;right:14px;width:350px;top:calc(64px + env(safe-area-inset-top,0px));bottom:14px;max-height:none;align-content:start}}
+label{display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-size:12.5px;color:var(--dim)}
+label input{grid-column:1/3;width:100%;accent-color:var(--ice)}
+output{font-family:var(--mono);color:var(--ice);font-size:12px}
+.btns{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+#go{border-color:rgba(156,200,255,.45);color:var(--ice)}
+.pre{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.pre button{padding:6px 4px;font-size:12px}
+.row{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:4px}
+#gw{width:100%;height:64px;display:block;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#ch{list-style:none;padding:0;display:grid;gap:5px;font-size:13px}
+#ch li{display:flex;gap:8px;align-items:center;color:var(--dim);transition:color .4s}
+#ch li i{width:14px;height:14px;border:1px solid var(--dim);border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-size:9px;color:transparent;transition:all .4s}
+#ch li.done{color:var(--ink)}
+#ch li.done i{border-color:var(--ice);background:rgba(156,200,255,.18);color:var(--ice);animation:pop .7s}
+@keyframes pop{40%{box-shadow:0 0 0 6px rgba(156,200,255,.25)}}
+#ins{font-size:13px;line-height:1.5;color:#c3d2e8;padding:9px 11px;border-left:2px solid rgba(156,200,255,.4);background:rgba(120,160,220,.05);border-radius:0 8px 8px 0}
+</style></head><body>
+<canvas id="c" aria-label="Neutron star merger simulation. Drag to change separation, tap to disturb spacetime."></canvas>
+<div class="hud">
+ <div class="tele glass"><h1>Warping Spacetime</h1><div class="sub">Neutron star merger</div>
+  <span class="mono"><b>Separation</b><span id="t1"></span></span>
+  <span class="mono"><b>GW frequency</b><span id="t2"></span></span>
+  <span class="mono"><b>Time to merger</b><span id="t3"></span></span></div>
+ <div class="hb"><button id="slow" aria-pressed="false">Time: 1×</button><button id="snd" aria-pressed="true">Sound: ON</button></div>
+</div>
+<aside id="panel" class="glass">
+ <label>Orbit / separation<output id="so"></output><input id="sep" type="range" min=".13" max="1" step=".005" value=".9"></label>
+ <label>Star mass (average)<output id="mo"></output><input id="mass" type="range" min="1" max="2.6" step=".05" value="1.4"></label>
+ <label>Mass ratio<output id="qo"></output><input id="q" type="range" min=".6" max="1" step=".02" value="1"></label>
+ <div class="btns"><button id="go">Trigger merger</button><button id="rs">Reset</button></div>
+ <div class="pre"><button data-p="1.37,.87,.9">GW170817</button><button data-p="2.3,1,.7">Heavy pair</button><button data-p="1.6,.65,.8">Lopsided</button></div>
+ <p id="ins"></p>
+ <div><div class="row"><span>Gravitational wave signal</span><span class="mono" id="gwr"></span></div><canvas id="gw"></canvas></div>
+ <ul id="ch">
+  <li id="c1"><i>✓</i>Speed up the orbit</li>
+  <li id="c2"><i>✓</i>Amplify the waves</li>
+  <li id="c3"><i>✓</i>Witness the merger</li>
+ </ul>
+</aside>
+<script>
+const $=s=>document.querySelector(s),cv=$('#c'),ctx=cv.getContext('2d'),gc=$('#gw'),gx=gc.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const K=.0033,DMIN=.12,RING=22,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const S={d:.9,m:1.4,th:0,phase:'inspiral',pt:0,tb:0,ds:.9,slow:reduce,sound:true,bh:false,ramp:0,q:1};
+let W,H,DPR,narrow,cx,cy,R,sc,gs,cols,rows,px,py,mag,bg,near=[],hist=[],ej=[],rip=[],buf=new Array(240).fill(0),T=0,TL=40;
+function sprite(st){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),q=g.createRadialGradient(64,64,0,64,64,64);st.forEach(([o,k])=>q.addColorStop(o,k));g.fillStyle=q;g.fillRect(0,0,128,128);return c}
+const halo=sprite([[0,'rgba(56,189,248,.3)'],[.16,'rgba(29,78,216,.22)'],[.42,'rgba(15,61,145,.11)'],[.72,'rgba(124,58,237,.055)'],[1,'rgba(124,58,237,0)']]);
+const core=sprite([[0,'rgba(234,246,255,.95)'],[.08,'rgba(234,246,255,.6)'],[.2,'rgba(56,189,248,.42)'],[.42,'rgba(29,78,216,.22)'],[.7,'rgba(15,61,145,.08)'],[1,'rgba(124,58,237,0)']]);
+const plasma=sprite([[0,'rgba(234,246,255,.55)'],[.15,'rgba(56,189,248,.34)'],[.4,'rgba(29,78,216,.2)'],[.7,'rgba(15,61,145,.1)'],[.9,'rgba(124,58,237,.06)'],[1,'rgba(124,58,237,0)']]);
+function put(i,x,y,s,a){ctx.globalAlpha=clamp(a,0,1);ctx.drawImage(i,x-s/2,y-s/2,s,s)}
+function resize(){
+ DPR=Math.min(devicePixelRatio||1,innerWidth<700?1.5:2);W=innerWidth;H=innerHeight;narrow=W<820;TL=narrow?28:44;
+ cv.width=W*DPR;cv.height=H*DPR;
+ const aw=narrow?W:W-370,ah=narrow?H*.5:H;cx=aw/2;cy=narrow?ah/2+34:H/2;R=Math.min(aw,ah)*.42;sc=R/160;
+ gs=W<700?20:22;cols=Math.ceil(W/gs)+3;rows=Math.ceil(H/gs)+3;px=new Float32Array(cols*rows);py=new Float32Array(cols*rows);mag=new Float32Array(cols*rows);
+ bg=document.createElement('canvas');bg.width=W*DPR;bg.height=H*DPR;const b=bg.getContext('2d');b.scale(DPR,DPR);b.fillStyle='#03050a';b.fillRect(0,0,W,H);
+ [[.2,.3,'60,90,200'],[.8,.7,'90,60,170'],[.55,.15,'40,110,170'],[.3,.85,'70,70,160']].forEach(([x,y,c])=>{const r=Math.max(W,H)*.5,g=b.createRadialGradient(x*W,y*H,0,x*W,y*H,r);g.addColorStop(0,`rgba(${c},.07)`);g.addColorStop(1,`rgba(${c},0)`);b.fillStyle=g;b.fillRect(0,0,W,H)});
+ for(let i=0;i<340;i++){b.fillStyle=`rgba(${Math.random()<.2?'255,225,200':'200,220,255'},${.12+Math.random()*.55})`;const s=.3+Math.random()*.9;b.fillRect(Math.random()*W,Math.random()*H,s,s)}
+ near=[];for(let i=0;i<(narrow?30:50);i++)near.push({x:Math.random()*W,y:Math.random()*H,z:.3+Math.random()*.9,f:.5+Math.random()*2,p:Math.random()*6});
+ gc.width=gc.clientWidth*DPR||300;gc.height=64*DPR;
+}
+addEventListener('resize',resize);
+const fm=()=>Math.pow(S.m/1.4,3),omega=()=>Math.min(RING,.7*Math.sqrt(S.m/1.4)*Math.pow(.9/Math.max(S.d,.09),1.5)),amp=()=>Math.min(1,.05*Math.pow(S.m/1.4,2)/Math.max(S.d,.09));
+const fGW=()=>(S.phase==='remnant'?RING:omega())/.7*30;
+const tau=()=>Math.max(0,(Math.pow(S.d,4)-Math.pow(DMIN,4))/(4*K*fm()));
+function restart(d){S.phase='inspiral';S.d=d;S.tb=0;S.pt=0;ej=[];hist=[];S.ramp=0;sep.value=d}
+function plunge(){if(S.phase!=='inspiral')return;S.phase='plunge';S.pt=0;S.ds=Math.max(S.d,DMIN)}
+function boom(){S.phase='remnant';S.tb=0;S.bh=2*S.m>=3;S.ramp=Math.min(1,amp()*1.5+.3);
+ const n=narrow||reduce?100:230;ej=[];for(let i=0;i<n;i++){const a=Math.random()*6.283,v=(60+Math.pow(Math.random(),1.5)*380)*sc*(.6+.4*Math.abs(Math.cos(a)));ej.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.8,l:2.5+Math.random()*3,a:1,w:Math.random()})}
+ mergerSound();mark('c3')}
+function step(dt){
+ if(S.phase==='inspiral'){S.d=Math.max(DMIN,S.d-K*fm()/Math.pow(S.d,3)*dt);if(S.d<=DMIN)plunge()}
+ if(S.phase==='plunge'){S.pt+=dt;const u=Math.min(S.pt/1.3,1);S.d=S.ds*(1-Math.pow(u,1.7));if(u>=1)boom()}
+ if(S.phase==='remnant'){S.tb+=dt;S.th+=RING*dt}else S.th+=omega()*dt;
+}
+function dip(x,y,a,L){ctx.beginPath();for(let s=-1;s<=1;s+=2)for(let t=.15;t<=3;t+=.2){const r=L*Math.sin(t)**2,u=r*Math.sin(t)*s,v=r*Math.cos(t),X=x+u*Math.cos(a)-v*Math.sin(a),Y=y+u*Math.sin(a)+v*Math.cos(a);t<.2?ctx.moveTo(X,Y):ctx.lineTo(X,Y)}ctx.stroke()}
+function star(q,i,b){const m=(.8+.2*q.m/1.4)*sc;put(halo,q.x,q.y,160*m*Math.min(b,2),.55);put(halo,q.x,q.y,72*m,.6);put(core,q.x,q.y,40*m,.65);put(core,q.x,q.y,14*m,.7);
+ const a=T*2.4+i*2.1;ctx.globalAlpha=1;ctx.lineWidth=.8;ctx.strokeStyle='rgba(56,189,248,.22)';dip(q.x,q.y,a,30*m);ctx.strokeStyle='rgba(124,58,237,.26)';dip(q.x,q.y,a,52*m);
+ ctx.strokeStyle='rgba(56,189,248,.28)';ctx.beginPath();for(const s of[-1,1]){ctx.moveTo(q.x,q.y);ctx.lineTo(q.x-Math.sin(a)*s*70*m,q.y+Math.cos(a)*s*70*m)}ctx.stroke()}
+function draw(dt){
+ const c=ctx;c.setTransform(DPR,0,0,DPR,0,0);c.globalCompositeOperation='source-over';c.globalAlpha=1;c.drawImage(bg,0,0,W,H);
+ const mg=S.phase==='remnant',r=S.d*R,co=Math.cos(S.th),si=Math.sin(S.th),m1=S.m*2/(1+S.q),m2=S.m*2*S.q/(1+S.q),f1=m2/(m1+m2),f2=m1/(m1+m2);
+ const sa={x:cx+r*f1*co,y:cy+r*f1*si,m:m1},sb={x:cx-r*f2*co,y:cy-r*f2*si,m:m2};
+ const srcs=mg?[{x:cx,y:cy,m:S.m*2*(S.bh?1.2:1)}]:[sa,sb];
+ const wk=mg?RING:omega(),k=.025*Math.sqrt(wk/.7)/Math.max(sc,.5),psi=2*S.th,Aw=(mg?S.ramp*Math.exp(-S.tb*1.6):amp())*16*sc;
+ const G=1000*sc*sc/1.4,soft=900*sc*sc,rs=mg?S.tb*240*sc:-1e4,shA=mg?26*sc*Math.exp(-S.tb*.5):0,sw=45*sc;
+ rip.forEach(q=>q.age+=dt);rip=rip.filter(q=>q.age<4);
+ for(let j=0,n=0;j<rows;j++)for(let i=0;i<cols;i++,n++){
+  const x0=(i-1)*gs,y0=(j-1)*gs;let x=x0,y=y0;
+  for(const q of srcs){const dx=q.x-x0,dy=q.y-y0,f=Math.min(.7,G*q.m/(dx*dx+dy*dy+soft));x+=dx*f;y+=dy*f}
+  const rx=x0-cx,ry=y0-cy,rr=Math.hypot(rx,ry)+.01;
+  let a=Aw*Math.sin(k*rr-psi)/(1+rr/(150*sc))*rr/(rr+40*sc);
+  if(shA>.3){const e=(rr-rs)/sw;a+=shA*Math.exp(-e*e)}
+  x+=rx/rr*a;y+=ry/rr*a;
+  for(const q of rip){const ux=x0-q.x,uy=y0-q.y,ur=Math.hypot(ux,uy)+.01,b=9*Math.sin(.09*ur-7*q.age)*Math.exp(-q.age*1.1-ur/280)*ur/(ur+20);x+=ux/ur*b;y+=uy/ur*b}
+  px[n]=x;py[n]=y;mag[n]=Math.abs(x-x0)+Math.abs(y-y0)}
+ c.globalCompositeOperation='lighter';c.lineWidth=.6;c.strokeStyle='rgba(120,160,225,.035)';c.beginPath();
+ for(let j=0;j<rows;j++){c.moveTo(px[j*cols],py[j*cols]);for(let i=1;i<cols;i++)c.lineTo(px[j*cols+i],py[j*cols+i])}
+ for(let i=0;i<cols;i++){c.moveTo(px[i],py[i]);for(let j=1;j<rows;j++)c.lineTo(px[j*cols+i],py[j*cols+i])}
+ c.stroke();
+ [['rgba(140,180,240,.13)',0,6],['rgba(170,205,255,.24)',6,16],['rgba(230,240,255,.42)',16,1e9]].forEach(([col,lo,hi])=>{c.fillStyle=col;for(let n=0;n<mag.length;n++)if(mag[n]>=lo&&mag[n]<hi)c.fillRect(px[n]-.6,py[n]-.6,1.2,1.2)});
+ for(const s of near){const x=(s.x+T*6*s.z)%W,tw=.5+.5*Math.sin(T*s.f+s.p);c.fillStyle=`rgba(200,220,255,${.2+.5*tw*s.z})`;c.fillRect(x,s.y,s.z*1.6,s.z*1.6)}
+ if(!mg){hist.push([sa.x,sa.y,sb.x,sb.y]);if(hist.length>TL)hist.shift();
+  hist.forEach((h,i)=>{const f=i/hist.length;put(halo,h[0],h[1],(10+22*f)*sc,.2*f);put(halo,h[2],h[3],(10+22*f)*sc,.2*f)});
+  const b=1+Math.max(0,.2/S.d-.3)+(S.phase==='plunge'?S.pt:0);star(sa,0,b);star(sb,1,b)}
+ else{const t=S.tb;
+  if(t<3){put(halo,cx,cy,(700+t*700)*sc,.9*Math.exp(-t*1.6)*(reduce?.4:1));put(core,cx,cy,(420+t*500)*sc,.7*Math.exp(-t*2.2)*(reduce?.4:1))}
+  if(t<14)put(plasma,cx,cy,(120+t*55)*sc*3,.7*Math.exp(-t*.28)*Math.min(1,t*3));
+  if(t<9){c.globalAlpha=1;c.lineWidth=2.2;c.strokeStyle=`rgba(56,189,248,${.7*Math.exp(-t*.45)})`;c.beginPath();c.arc(cx,cy,t*240*sc+1,0,6.283);c.stroke();
+   c.lineWidth=1.2;c.strokeStyle=`rgba(124,58,237,${.6*Math.exp(-t*.4)})`;c.beginPath();c.arc(cx,cy,t*150*sc+1,0,6.283);c.stroke()}
+  c.lineWidth=1;for(const p of ej){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=1-.25*dt;p.vy*=1-.25*dt;p.a-=dt/p.l;if(p.a<=0)continue;
+   c.strokeStyle=`rgba(${p.w<.5?'56,189,248':'124,58,237'},${p.a*.7})`;c.beginPath();c.moveTo(p.x-p.vx*.04,p.y-p.vy*.04);c.lineTo(p.x,p.y);c.stroke()}
+  if(!S.bh){put(halo,cx,cy,200*sc,.7);put(core,cx,cy,70*sc*(1+.05*Math.sin(t*30)),.8);put(core,cx,cy,26*sc,.7)}
+  else{const A=clamp((t-.6)/1.5,0,1);c.globalAlpha=1;
+   c.save();c.translate(cx,cy);c.rotate(-.3);c.lineWidth=1.4;c.strokeStyle=`rgba(56,189,248,${.5*A})`;c.beginPath();c.ellipse(0,0,40*sc,9*sc,0,0,6.283);c.stroke();
+   c.strokeStyle=`rgba(124,58,237,${.6*A})`;c.beginPath();c.arc(0,0,17*sc,0,6.283);c.stroke();c.restore();
+   c.globalCompositeOperation='source-over';c.fillStyle=`rgba(0,0,0,${.96*A})`;c.beginPath();c.arc(cx,cy,12.5*sc,0,6.283);c.fill()}}
+ c.globalAlpha=1;c.globalCompositeOperation='source-over';
+}
+function drawGW(){const w=gc.width,h=gc.height;gx.clearRect(0,0,w,h);gx.strokeStyle='rgba(150,180,220,.14)';gx.lineWidth=1;gx.beginPath();gx.moveTo(0,h/2);gx.lineTo(w,h/2);gx.stroke();
+ gx.strokeStyle='#9cc8ff';gx.lineWidth=1.4*DPR;gx.beginPath();buf.forEach((v,i)=>{const x=i/(buf.length-1)*w,y=h/2-v*h*.46;i?gx.lineTo(x,y):gx.moveTo(x,y)});gx.stroke()}
+const done={};function mark(id){if(done[id])return;done[id]=1;$('#'+id).classList.add('done')}
+function insight(){const mt=2*S.m,v=Math.round(50*Math.sqrt(.12/S.d)*Math.sqrt(S.m/1.4)),km=Math.round(S.d*200);
+ if(S.phase==='remnant')return S.bh?`Total mass ${mt.toFixed(1)} M☉ is past the ~3 M☉ limit, so the core collapsed into a black hole. The dark disc and bright ring show light bent around the event horizon, while neutron-rich debris forges gold and platinum.`:`At ${mt.toFixed(1)} M☉ the remnant is a hypermassive neutron star, briefly held up by rapid spin. Raise each star above 1.5 M☉ and it collapses into a black hole instead. The glowing ejecta is where heavy elements form.`;
+ if(S.phase==='plunge')return'Final milliseconds: the stars touch, tides tear at their crusts, and the orbit decays faster than a heartbeat.';
+ const tail=(S.m>2?' Heavy stars curve spacetime more deeply, so waves are stronger and the merger comes sooner.':'')+(S.q<.8?' The lighter star swings in a wider loop around the shared center of mass.':'');
+ if(S.d>.6)return`Wide orbit: the stars are about ${km} km apart, circling at ${v}% of light speed. The waves are faint, but they quietly drain orbital energy.`+tail;
+ if(S.d>.3)return`The orbit shrinks because gravitational waves carry energy away. Watch the ripples tighten and the chirp climb. Merger in about ${tau().toFixed(0)} s.`+tail;
+ return`Close inspiral at ${v}% of light speed. Each orbit now loses a noticeable share of its energy, so the pitch and amplitude of the chirp rise steeply.`+tail}
+let AC,mst,ch,ch2,chg,noise;
+function initAudio(){AC=new(window.AudioContext||window.webkitAudioContext)();mst=AC.createGain();mst.gain.value=0;const l=AC.createDynamicsCompressor();l.threshold.value=-20;l.knee.value=10;l.ratio.value=12;l.attack.value=.003;l.release.value=.25;mst.connect(l);l.connect(AC.destination);
+ [[41,.05],[61.5,.035],[82.4,.015]].forEach(([f,g])=>{const o=AC.createOscillator(),n=AC.createGain();o.frequency.value=f;n.gain.value=g;o.connect(n);n.connect(mst);o.start()});
+ chg=AC.createGain();chg.gain.value=0;chg.connect(mst);ch=AC.createOscillator();ch2=AC.createOscillator();ch2.type='triangle';const g2=AC.createGain();g2.gain.value=.25;ch.connect(chg);ch2.connect(g2);g2.connect(chg);ch.start();ch2.start();
+ noise=AC.createBuffer(1,AC.sampleRate*3,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+function mergerSound(){if(!AC||!S.sound)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(85,t);o.frequency.exponentialRampToValueAtTime(28,t+.7);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.9,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+1.8);o.connect(g);g.connect(mst);o.start(t);o.stop(t+2);
+ [660,990,1485,2210].forEach((f,i)=>{const s=AC.createOscillator(),q=AC.createGain();s.frequency.value=f*(1+i*.003);q.gain.setValueAtTime(0,t+.1);q.gain.linearRampToValueAtTime(.03,t+.4);q.gain.exponentialRampToValueAtTime(.0005,t+4.5);s.connect(q);q.connect(mst);s.start(t+.1);s.stop(t+5)});
+ const n=AC.createBufferSource(),bp=AC.createBiquadFilter(),ng=AC.createGain();n.buffer=noise;bp.type='bandpass';bp.Q.value=1.2;bp.frequency.setValueAtTime(3000,t);bp.frequency.exponentialRampToValueAtTime(300,t+3);ng.gain.setValueAtTime(.12,t);ng.gain.exponentialRampToValueAtTime(.001,t+3);n.connect(bp);bp.connect(ng);ng.connect(mst);n.start(t);n.stop(t+3)}
+function audioTick(){if(!AC||!S.sound)return;const t=AC.currentTime,f=clamp(fGW(),30,1100);ch.frequency.setTargetAtTime(f,t,.05);ch2.frequency.setTargetAtTime(f*2,t,.05);chg.gain.setTargetAtTime(S.phase==='remnant'?0:Math.min(.16,.015+amp()*.2),t,.08)}
+$('#snd').onclick=e=>{S.sound=!S.sound;if(S.sound){if(!AC)initAudio();AC.resume();mst.gain.setTargetAtTime(.8,AC.currentTime,.3)}else if(AC)mst.gain.setTargetAtTime(0,AC.currentTime,.1);e.target.textContent='Sound: '+(S.sound?'ON':'OFF');e.target.setAttribute('aria-pressed',S.sound)};
+document.addEventListener('visibilitychange',()=>{if(!AC)return;document.hidden?AC.suspend():S.sound&&AC.resume()});
+const unlock=()=>{if(!S.sound)return;if(!AC){initAudio();mst.gain.setTargetAtTime(.8,AC.currentTime,.3)}AC.resume()};
+['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
+const sep=$('#sep'),mass=$('#mass');let sDrag=false;
+sep.onpointerdown=()=>sDrag=true;addEventListener('pointerup',()=>sDrag=false);
+sep.oninput=()=>{if(S.phase!=='inspiral')restart(+sep.value);else S.d=+sep.value};
+mass.oninput=()=>{S.m=+mass.value;if(S.m>=2.2)mark('c2')};
+const qs=$('#q');qs.oninput=()=>S.q=+qs.value;
+$('#go').onclick=plunge;
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const[m,q,d]=b.dataset.p.split(',').map(Number);S.m=m;S.q=q;mass.value=m;qs.value=q;restart(d);if(m>=2.2)mark('c2')});
+$('#rs').onclick=()=>{S.m=1.4;S.q=1;mass.value=1.4;qs.value=1;restart(.9)};
+$('#slow').onclick=e=>{S.slow=!S.slow;e.target.textContent='Time: '+(S.slow?'0.25×':'1×');e.target.setAttribute('aria-pressed',S.slow)};
+let drag=false,lastR=0,lastRip=0;
+cv.onpointerdown=e=>{drag=true;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';lastR=Math.hypot(e.clientX-cx,e.clientY-cy);rip.push({x:e.clientX,y:e.clientY,age:0})};
+cv.onpointermove=e=>{if(!drag)return;const r=Math.hypot(e.clientX-cx,e.clientY-cy);if(S.phase==='inspiral'){S.d=clamp(S.d+(r-lastR)/R*2,.13,1)}lastR=r;const n=performance.now();if(n-lastRip>140){lastRip=n;rip.push({x:e.clientX,y:e.clientY,age:0})}};
+cv.onpointerup=cv.onpointercancel=()=>{drag=false;cv.style.cursor='grab'};
+let last=performance.now(),hudT=0;
+function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;T+=dt;const sdt=dt*(S.slow?.25:1);
+ step(sdt);draw(dt);
+ for(const p of ej)if(p.a<=0){ej=ej.filter(q=>q.a>0);break}
+ const h=S.phase==='remnant'?S.ramp*Math.exp(-S.tb*2.2):amp();buf.push(h*Math.cos(2*S.th));buf.shift();drawGW();
+ if(!sDrag)sep.value=S.d;
+ if(S.phase==='inspiral'&&S.d<.35)mark('c1');
+ audioTick();
+ hudT+=dt;if(hudT>.2){hudT=0;const mt=S.phase==='remnant'?'merged':S.phase==='plunge'?'plunging':tau().toFixed(1)+' s';
+  $('#t1').textContent=Math.round(S.d*200)+' km';$('#t2').textContent=Math.round(fGW())+' Hz';$('#t3').textContent=mt;
+  $('#so').textContent=Math.round(S.d*200)+' km';$('#mo').textContent=S.m.toFixed(2)+' M☉';$('#qo').textContent=(S.m*2/(1+S.q)).toFixed(2)+' + '+(S.m*2*S.q/(1+S.q)).toFixed(2)+' M☉';$('#gwr').textContent=Math.round(fGW())+' Hz · h '+(h*100).toFixed(0)+'%';$('#ins').textContent=insight()}
+ requestAnimationFrame(frame)}
+resize();$('#slow').textContent='Time: '+(S.slow?'0.25×':'1×');$('#slow').setAttribute('aria-pressed',S.slow);
+requestAnimationFrame(frame);
+</script></body></html>
